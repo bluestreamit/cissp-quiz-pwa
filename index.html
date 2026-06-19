@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CISSP Quiz">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<title>CISSP Practice Quiz</title>
+<style>
+  :root {
+    --bg:      #1a1a2e;
+    --panel:   #16213e;
+    --card:    #0f3460;
+    --accent:  #533483;
+    --red:     #e94560;
+    --red-hov: #c73652;
+    --green:   #2ecc71;
+    --wrong:   #e74c3c;
+    --blue:    #3498db;
+    --gold:    #f39c12;
+    --text:    #eaeaea;
+    --muted:   #8892a4;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+
+  /* ── Layout ── */
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .screen { display: none; flex-direction: column; height: 100%; }
+  .screen.active { display: flex; }
+
+  /* ── Shared header ── */
+  .top-bar {
+    background: var(--panel);
+    padding: calc(var(--safe-top) + 14px) 20px 14px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .top-bar h1 { font-size: 1.25rem; font-weight: 700; color: var(--red); letter-spacing: .5px; }
+  .top-bar .sub { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── Scrollable body ── */
+  .body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 20px 16px; }
+  .body.center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: block; width: 100%; padding: 16px;
+    border: none; border-radius: 12px; cursor: pointer;
+    font-size: 1rem; font-weight: 600; font-family: inherit;
+    transition: background .15s, transform .1s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-red  { background: var(--red);   color: #fff; }
+  .btn-red:hover  { background: var(--red-hov); }
+  .btn-card { background: var(--card);  color: var(--text); }
+  .btn-card:hover { background: #1a4070; }
+  .btn + .btn { margin-top: 10px; }
+
+  /* ── Setup screen ── */
+  .section-label { font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; margin-top: 20px; }
+  .section-label:first-child { margin-top: 0; }
+
+  select {
+    width: 100%; padding: 14px; background: var(--card); color: var(--text);
+    border: none; border-radius: 10px; font-size: 1rem; font-family: inherit;
+    appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238892a4' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+
+  .count-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .count-btn {
+    padding: 12px 0; background: var(--card); border: 2px solid transparent;
+    border-radius: 10px; color: var(--muted); font-size: .95rem; font-weight: 600;
+    font-family: inherit; cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .count-btn.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .count-btn:active { transform: scale(.95); }
+
+  .session-bar { background: var(--panel); border-radius: 10px; padding: 12px 16px; text-align: center; margin-bottom: 4px; }
+  .session-bar .score-big { font-size: 1.4rem; font-weight: 700; }
+  .session-bar .score-sub { font-size: .8rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── Quiz screen ── */
+  .quiz-header {
+    background: var(--panel);
+    padding: calc(var(--safe-top) + 10px) 16px 10px;
+    flex-shrink: 0;
+  }
+  .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .quiz-meta .q-num { font-size: .85rem; color: var(--muted); }
+  .quiz-meta .q-score { font-size: .85rem; font-weight: 700; color: var(--green); }
+  .progress-bar { height: 3px; background: var(--card); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--red); border-radius: 2px; transition: width .3s; }
+  .domain-tag { font-size: .7rem; color: var(--muted); margin-top: 6px; }
+
+  .quiz-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; }
+
+  .question-card { background: var(--panel); border-radius: 14px; padding: 18px; margin-bottom: 14px; font-size: 1rem; line-height: 1.55; }
+
+  .option-btn {
+    display: flex; align-items: flex-start; width: 100%;
+    background: var(--card); border: 2px solid transparent;
+    border-radius: 12px; padding: 14px; margin-bottom: 10px;
+    text-align: left; cursor: pointer; font-family: inherit; font-size: .95rem;
+    color: var(--text); transition: all .15s; line-height: 1.4;
+  }
+  .option-btn:active { transform: scale(.98); }
+  .option-btn.selected-wrong { background: #3d1515; border-color: var(--wrong); color: var(--wrong); }
+  .option-btn.correct       { background: #0d3320; border-color: var(--green); color: var(--green); }
+  .option-btn.dimmed        { opacity: .45; }
+  .option-btn:disabled { cursor: default; }
+  .opt-letter { font-weight: 700; margin-right: 12px; flex-shrink: 0; width: 20px; }
+
+  /* ── Explanation card ── */
+  .exp-card { background: var(--panel); border-radius: 14px; padding: 18px; margin-bottom: 10px; }
+  .exp-card .result-line { font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+  .exp-card .correct-line { color: var(--green); font-weight: 600; margin-bottom: 6px; font-size: .9rem; }
+  .exp-card .exp-text { color: var(--muted); font-size: .875rem; line-height: 1.55; margin-bottom: 14px; }
+  .exp-card .breakdown-title { font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 10px; }
+  .opt-row { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; }
+  .opt-badge { flex-shrink: 0; width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; color: #fff; }
+  .opt-badge.correct { background: var(--green); }
+  .opt-badge.wrong   { background: var(--wrong); }
+  .opt-badge.neutral { background: var(--blue); }
+  .opt-content .opt-main { font-size: .875rem; font-weight: 600; margin-bottom: 2px; }
+  .opt-content .opt-exp  { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+
+  .next-btn-wrap { padding: 12px 0 calc(var(--safe-bot) + 12px); }
+
+  /* ── Results screen ── */
+  .results-card { background: var(--panel); border-radius: 20px; padding: 32px 24px; text-align: center; width: 100%; max-width: 400px; }
+  .results-pct { font-size: 5rem; font-weight: 800; line-height: 1; margin: 12px 0; }
+  .results-label { font-size: 1rem; color: var(--muted); margin-bottom: 4px; }
+  .results-verdict { font-size: .875rem; margin-bottom: 8px; font-weight: 600; }
+  .results-threshold { font-size: .75rem; color: var(--muted); margin-bottom: 24px; }
+  .results-session { background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 24px; font-size: .875rem; color: var(--gold); }
+
+  /* ── Loading ── */
+  #loading { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; z-index: 999; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--card); border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="spinner"></div>
+  <div style="color:var(--muted);font-size:.9rem">Loading questions…</div>
+</div>
+
+<div id="app">
+
+  <!-- ── Setup Screen ── -->
+  <div id="screen-setup" class="screen">
+    <div class="top-bar">
+      <h1>CISSP Practice Quiz</h1>
+      <div class="sub" id="bank-count"></div>
+    </div>
+    <div class="body">
+      <div id="session-display" style="display:none">
+        <div class="session-bar">
+          <div class="score-big" id="session-score-big"></div>
+          <div class="score-sub">Session Score</div>
+        </div>
+      </div>
+
+      <div class="section-label">Domain</div>
+      <select id="domain-select"></select>
+
+      <div class="section-label">Number of Questions</div>
+      <div class="count-grid" id="count-grid"></div>
+
+      <div style="margin-top:28px">
+        <button class="btn btn-red" onclick="startQuiz()">Start Practice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Quiz Screen ── -->
+  <div id="screen-quiz" class="screen">
+    <div class="quiz-header">
+      <div class="quiz-meta">
+        <span class="q-num" id="q-num"></span>
+        <span class="q-score" id="q-score"></span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="domain-tag" id="q-domain"></div>
+    </div>
+    <div class="quiz-body" id="quiz-body"></div>
+  </div>
+
+  <!-- ── Results Screen ── -->
+  <div id="screen-results" class="screen">
+    <div class="top-bar"><h1>CISSP Practice Quiz</h1></div>
+    <div class="body center">
+      <div class="results-card">
+        <div style="color:var(--muted);font-size:1rem;font-weight:600">Round Complete</div>
+        <div class="results-pct" id="res-pct"></div>
+        <div class="results-label" id="res-label"></div>
+        <div class="results-verdict" id="res-verdict"></div>
+        <div class="results-threshold">ISC2 passing threshold: 70%</div>
+        <div class="results-session" id="res-session" style="display:none"></div>
+        <button class="btn btn-red" onclick="showSetup()">New Round</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let ALL_QUESTIONS = [];
+let questions     = [];
+let current       = 0;
+let correct       = 0;
+let answered      = false;
+let sessionCorrect= 0;
+let sessionTotal  = 0;
+let selectedCount = 10;
+
+const DOMAINS = [
+  'Mixed / All Domains',
+  'Security and Risk Management',
+  'Asset Security',
+  'Security Architecture and Engineering',
+  'Communication and Network Security',
+  'Identity and Access Management (IAM)',
+  'Security Assessment and Testing',
+  'Security Operations',
+  'Software Development Security',
+];
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+async function init() {
+  const resp = await fetch('/questions.json');
+  ALL_QUESTIONS = await resp.json();
+
+  document.getElementById('loading').style.display = 'none';
+  buildSetup();
+  showSetup();
+}
+
+// ── Setup ─────────────────────────────────────────────────────────────────────
+function buildSetup() {
+  // Bank count
+  document.getElementById('bank-count').textContent = `${ALL_QUESTIONS.length} questions available`;
+
+  // Domain select
+  const sel = document.getElementById('domain-select');
+  DOMAINS.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d; opt.textContent = d;
+    sel.appendChild(opt);
+  });
+
+  // Count buttons
+  const grid = document.getElementById('count-grid');
+  [5, 10, 15, 20, 30].forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'count-btn' + (n === selectedCount ? ' selected' : '');
+    btn.textContent = n;
+    btn.onclick = () => {
+      document.querySelectorAll('.count-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedCount = n;
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function showSetup() {
+  showScreen('setup');
+  // Session score
+  if (sessionTotal > 0) {
+    const pct = Math.round(sessionCorrect / sessionTotal * 100);
+    document.getElementById('session-score-big').textContent =
+      `${sessionCorrect} / ${sessionTotal}  (${pct}%)`;
+    document.getElementById('session-score-big').style.color =
+      pct >= 70 ? 'var(--green)' : 'var(--gold)';
+    document.getElementById('session-display').style.display = 'block';
+  }
+}
+
+// ── Quiz ──────────────────────────────────────────────────────────────────────
+function startQuiz() {
+  const domain = document.getElementById('domain-select').value;
+  let pool = domain === 'Mixed / All Domains'
+    ? ALL_QUESTIONS
+    : ALL_QUESTIONS.filter(q => q.domain === domain);
+
+  if (pool.length === 0) {
+    alert('No questions available for that domain.');
+    return;
+  }
+
+  // Shuffle and pick
+  const shuffled = [...pool].sort(() => Math.random() - .5);
+  questions = shuffled.slice(0, Math.min(selectedCount, shuffled.length));
+  current   = 0;
+  correct   = 0;
+  answered  = false;
+
+  showScreen('quiz');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  answered = false;
+
+  document.getElementById('q-num').textContent   = `Question ${current + 1} / ${questions.length}`;
+  document.getElementById('q-score').textContent = `${correct} correct`;
+  document.getElementById('q-domain').textContent = q.domain || '';
+  document.getElementById('progress-fill').style.width =
+    `${(current / questions.length) * 100}%`;
+
+  const body = document.getElementById('quiz-body');
+  body.scrollTop = 0;
+  body.innerHTML = '';
+
+  // Question card
+  const qCard = el('div', 'question-card', q.question);
+  body.appendChild(qCard);
+
+  // Option buttons
+  const opts = q.options || {};
+  ['A','B','C','D'].forEach(letter => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerHTML = `<span class="opt-letter">${letter}</span><span>${opts[letter] || ''}</span>`;
+    btn.onclick = () => answer(letter, btn);
+    btn.id = `opt-${letter}`;
+    body.appendChild(btn);
+  });
+
+  // Placeholder for explanation (filled after answering)
+  const expHolder = document.createElement('div');
+  expHolder.id = 'exp-holder';
+  body.appendChild(expHolder);
+}
+
+function answer(chosen, chosenBtn) {
+  if (answered) return;
+  answered = true;
+
+  const q = questions[current];
+  const correctAns = (q.answer || '').toUpperCase();
+  const isCorrect  = chosen === correctAns;
+  if (isCorrect) correct++;
+
+  // Colour buttons
+  ['A','B','C','D'].forEach(letter => {
+    const btn = document.getElementById(`opt-${letter}`);
+    if (!btn) return;
+    btn.disabled = true;
+    if (letter === correctAns)          btn.classList.add('correct');
+    else if (letter === chosen && !isCorrect) btn.classList.add('selected-wrong');
+    else                                btn.classList.add('dimmed');
+  });
+
+  document.getElementById('q-score').textContent = `${correct} correct`;
+
+  // Build explanation
+  const opts    = q.options || {};
+  const optExps = q.option_explanations || {};
+  const holder  = document.getElementById('exp-holder');
+
+  const card = document.createElement('div');
+  card.className = 'exp-card';
+
+  // Result banner
+  const resultLine = el('div', 'result-line',
+    isCorrect ? '✓  Correct!' : `✗  Incorrect`);
+  resultLine.style.color = isCorrect ? 'var(--green)' : 'var(--wrong)';
+  card.appendChild(resultLine);
+
+  // Correct answer line
+  card.appendChild(el('div', 'correct-line',
+    `Correct answer: ${correctAns}. ${opts[correctAns] || ''}`));
+
+  // Correct explanation
+  if (q.correct_explanation) {
+    card.appendChild(el('div', 'exp-text', q.correct_explanation));
+  }
+
+  // Per-option breakdown
+  if (Object.keys(optExps).length) {
+    card.appendChild(el('div', 'breakdown-title', 'All options explained'));
+    ['A','B','C','D'].forEach(letter => {
+      const row = document.createElement('div');
+      row.className = 'opt-row';
+
+      const badge = document.createElement('div');
+      badge.className = 'opt-badge ' +
+        (letter === correctAns ? 'correct' : letter === chosen && !isCorrect ? 'wrong' : 'neutral');
+      badge.textContent = letter;
+      row.appendChild(badge);
+
+      const content = document.createElement('div');
+      content.className = 'opt-content';
+      content.innerHTML =
+        `<div class="opt-main">${opts[letter] || ''}</div>` +
+        (optExps[letter] ? `<div class="opt-exp">${optExps[letter]}</div>` : '');
+      row.appendChild(content);
+      card.appendChild(row);
+    });
+  }
+
+  // Next button
+  const nextWrap = document.createElement('div');
+  nextWrap.className = 'next-btn-wrap';
+  const nextBtn = document.createElement('button');
+  const isLast  = current === questions.length - 1;
+  nextBtn.className = 'btn btn-red';
+  nextBtn.textContent = isLast ? 'See Results' : 'Next Question →';
+  nextBtn.onclick = isLast ? showResults : () => { current++; renderQuestion(); };
+  nextWrap.appendChild(nextBtn);
+  card.appendChild(nextWrap);
+
+  holder.appendChild(card);
+  // Scroll explanation into view
+  setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
+}
+
+// ── Results ───────────────────────────────────────────────────────────────────
+function showResults() {
+  sessionCorrect += correct;
+  sessionTotal   += questions.length;
+
+  const pct     = Math.round(correct / questions.length * 100);
+  const passing = pct >= 70;
+
+  document.getElementById('res-pct').textContent    = `${pct}%`;
+  document.getElementById('res-pct').style.color    = passing ? 'var(--green)' : 'var(--wrong)';
+  document.getElementById('res-label').textContent  = `${correct} / ${questions.length} correct`;
+  document.getElementById('res-verdict').textContent = passing ? 'Above passing threshold' : 'Below passing threshold';
+  document.getElementById('res-verdict').style.color = passing ? 'var(--green)' : 'var(--wrong)';
+
+  if (sessionTotal > questions.length) {
+    const sPct = Math.round(sessionCorrect / sessionTotal * 100);
+    const sess = document.getElementById('res-session');
+    sess.textContent = `Session total: ${sessionCorrect} / ${sessionTotal}  (${sPct}%)`;
+    sess.style.display = 'block';
+  }
+
+  showScreen('results');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+// ── Service Worker ────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+
+init();
+</script>
+</body>
+</html>
