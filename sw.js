@@ -1,4 +1,4 @@
-const CACHE = 'cissp-v1';
+const CACHE = 'cissp-v2';
 const ASSETS = ['/', '/index.html', '/questions.json', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
