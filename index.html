@@ -173,6 +173,9 @@
       <div class="section-label">Domain</div>
       <select id="domain-select"></select>
 
+      <div class="section-label">Question Source</div>
+      <select id="source-select"></select>
+
       <div class="section-label">Number of Questions</div>
       <div class="count-grid" id="count-grid"></div>
 
@@ -236,6 +239,12 @@ const DOMAINS = [
   'Software Development Security',
 ];
 
+const SOURCES = [
+  { value: 'all',       label: 'All Questions' },
+  { value: 'community', label: 'Community-Sourced' },
+  { value: 'generated',  label: 'AI-Generated' },
+];
+
 // ── Boot ─────────────────────────────────────────────────────────────────────
 async function init() {
   const resp = await fetch('/questions.json');
@@ -257,6 +266,14 @@ function buildSetup() {
     const opt = document.createElement('option');
     opt.value = d; opt.textContent = d;
     sel.appendChild(opt);
+  });
+
+  // Source select
+  const sourceSel = document.getElementById('source-select');
+  SOURCES.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.value; opt.textContent = s.label;
+    sourceSel.appendChild(opt);
   });
 
   // Count buttons
@@ -290,12 +307,16 @@ function showSetup() {
 // ── Quiz ──────────────────────────────────────────────────────────────────────
 function startQuiz() {
   const domain = document.getElementById('domain-select').value;
+  const source = document.getElementById('source-select').value;
   let pool = domain === 'Mixed / All Domains'
     ? ALL_QUESTIONS
     : ALL_QUESTIONS.filter(q => q.domain === domain);
+  if (source !== 'all') {
+    pool = pool.filter(q => q.source === source);
+  }
 
   if (pool.length === 0) {
-    alert('No questions available for that domain.');
+    alert('No questions available for that domain/source combination.');
     return;
   }
 
